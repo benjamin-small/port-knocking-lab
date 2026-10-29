@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#111114">
+  <title>Port Knocking Lab</title>
+  <meta name="description" content="Knock on a simulated server, sniff the knock, replay it as an attacker, then watch Single Packet Authorization stop the replay. Runs in your browser.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="too-narrow">
+    <p class="too-narrow-title">WIDE SCREENS ONLY</p>
+    <p>The lab shows your knock pad, the server's iptables log and the firewall side by side. Open it on a laptop or desktop, in a window at least 1100 px wide.</p>
+  </div>
+
+  <header class="top">
+    <p class="kicker">episode 1 · interactive lab</p>
+    <h1 class="title">PORT KNOCK<span class="title-lab">LAB</span></h1>
+    <p class="lede">A simulated server at <code>203.0.113.7</code> keeps SSH (port 22) behind a firewall that drops everything. Knock your way in, then let the attacker try.</p>
+
+    <div class="modes" role="group" aria-label="Server mode">
+      <button type="button" class="mode" id="mode-classic" data-mode="classic" aria-pressed="true">
+        <span class="mode-name">CLASSIC</span><span class="mode-tool">knockd</span>
+      </button>
+      <button type="button" class="mode" id="mode-spa" data-mode="spa" aria-pressed="false">
+        <span class="mode-name">SPA</span><span class="mode-tool">fwknopd</span>
+      </button>
+    </div>
+    <p class="mode-note" id="mode-note"></p>
+  </header>
+
+
+  <main class="grid">
+    <!-- Read left to right: what you send, the firewall it hits, what the server logs. -->
+    <div class="col col-pad">
+    <section class="panel locks" aria-labelledby="locks-h">
+      <h2 class="ph" id="locks-h">LOCKS</h2>
+      <ol class="lock-row" id="locks" aria-live="polite"></ol>
+      <div class="timer" id="timer" aria-hidden="true"><span class="timer-fill" id="timer-fill"></span></div>
+      <p class="timer-label" id="timer-label"></p>
+    </section>
+
+    <section class="panel pad" aria-labelledby="pad-h">
+      <h2 class="ph" id="pad-h">KNOCK PAD <span class="ph-sub">sending as 203.0.113.10</span></h2>
+
+
+      <button type="button" class="spa-send" id="spa-send" hidden>
+        <span class="spa-send-main">SEND SPA PACKET</span><span class="spa-send-sub">udp 62201 · fwknop -A tcp/22 -a 203.0.113.10</span>
+      </button>
+      <p class="warn" id="spa-unavailable" role="alert" hidden></p>
+      <div class="keys">
+        <button type="button" class="key" data-port="8000"><span class="key-port">8000</span><span class="key-sub">tcp</span></button>
+        <button type="button" class="key" data-port="7000"><span class="key-port">7000</span><span class="key-sub">tcp</span></button>
+        <button type="button" class="key" data-port="9001"><span class="key-port">9001</span><span class="key-sub">tcp</span></button>
+        <button type="button" class="key key-decoy" data-port="1234"><span class="key-port">1234</span><span class="key-sub">decoy</span></button>
+        <button type="button" class="key key-ssh" data-port="22"><span class="key-port">22</span><span class="key-sub">tcp/ssh</span></button>
+      </div>
+
+      <div class="moment" id="moment" aria-live="assertive"></div>
+    </section>
+    </div>
+
+    <div class="col col-wire">
+    <section class="panel quests" aria-labelledby="quests-h">
+      <h2 class="ph" id="quests-h">QUEST <span class="ph-sub" id="quest-count"></span></h2>
+      <div class="quest-now" id="quests" aria-live="polite"></div>
+    </section>
+
+    <section class="panel rules" aria-labelledby="rules-h">
+      <div class="wall">
+        <div class="wall-sign">
+          <h2 class="ph" id="rules-h">FIREWALL <span class="ph-sub">iptables INPUT</span></h2>
+          <ul class="rule-list" id="rule-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel sniffer" aria-labelledby="sniff-h">
+      <h2 class="ph" id="sniff-h">SNIFFER <span class="ph-sub">the attacker at 203.0.113.66 reads the wire</span></h2>
+      <ol class="capture" id="capture"></ol>
+      <div class="sniff-actions">
+        <button type="button" class="act act-bad" id="replay">Replay as attacker (203.0.113.66)</button>
+        <button type="button" class="act" id="clear-capture">Clear capture</button>
+      </div>
+      <p class="fine" id="sniff-note"></p>
+    </section>
+    </div>
+
+    <div class="col col-result">
+    <section class="panel log" aria-labelledby="log-h">
+      <div class="sniff-top">
+        <h2 class="ph" id="log-h">IPTABLES LOG <span class="ph-sub">server:/var/log/messages</span></h2>
+        <button type="button" class="toggle" id="reset">Reset lab</button>
+      </div>
+      <div class="term" id="log-term">
+        <p class="term-cmd"><span class="ps1">root@server:~#</span> tail -f /var/log/messages</p>
+        <ol class="log-list" id="log" aria-live="off"></ol>
+        <span class="cursor" id="log-cursor" aria-hidden="true"></span>
+      </div>
+    </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <p class="honest">Port knocking is obscurity on top of real authentication, never a replacement for it.</p>
+    <nav class="links" aria-label="More">
+      <span class="link link-soon" title="The video link goes here after upload">Watch the video (coming soon)</span>
+      <a class="link" href="docker/">Run it for real: the Docker lab</a>
+      <a class="link" href="https://github.com/benjamin-small/port-knocking-lab">Source on GitHub</a>
+    </nav>
+    <p class="fine">This page is a simulation that behaves like knockd and fwknopd; the Docker lab runs the real tools. Addresses are from 203.0.113.0/24, a range reserved for documentation. Only knock on, scan or replay at hosts you own. MIT licence. Font: Departure Mono by Helena Zhang (SIL OFL 1.1).</p>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="sim.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

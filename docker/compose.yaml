@@ -1,0 +1,98 @@
+# Port knocking lab. Everything stays on its own bridge network, knocknet,
+# and no port is published to the host.
+#
+#   MODE=classic docker compose up -d --build   (knockd; the default)
+#   MODE=spa docker compose up -d --build       (fwknopd)
+#
+# Keys: the client makes them at first start. Its SSH private key stays in
+# its own volume (client-ssh). The shared keys volume holds only what the
+# server may see (the SSH public key and the symmetric SPA keys), and the
+# server mounts it read-only.
+name: port-knocking-lab
+
+x-lab: &lab
+  init: true
+  restart: "no"
+
+services:
+  server:
+    <<: *lab
+    build: ./server
+    hostname: server
+    environment:
+      MODE: ${MODE:-classic}
+    cap_add: [NET_ADMIN, NET_RAW]
+    networks:
+      knocknet:
+        ipv4_address: 203.0.113.7
+    volumes:
+      - keys:/keys:ro
+    depends_on:
+      client:
+        condition: service_healthy   # it makes the keys the server reads
+    healthcheck:
+      test: ["CMD", "test", "-f", "/run/lab-ready"]
+      interval: 1s
+      timeout: 2s
+      retries: 60
+      start_period: 30s
+
+  # The on-path observer. It shares the server's network stack, because a
+  # Docker bridge doesn't show one container's unicast traffic to another.
+  tap:
+    <<: *lab
+    build: ./tap
+    network_mode: "service:server"
+    environment:
+      MODE: ${MODE:-classic}
+    cap_add: [NET_ADMIN, NET_RAW]
+    volumes:
+      - captures:/captures
+    depends_on:
+      server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "test", "-f", "/run/tap-ready"]
+      interval: 1s
+      timeout: 2s
+      retries: 60
+
+  client:
+    <<: *lab
+    build: ./client
+    hostname: client
+    networks:
+      knocknet:
+        ipv4_address: 203.0.113.10
+    volumes:
+      - keys:/keys
+      - client-ssh:/root/.ssh
+    healthcheck:
+      test: ["CMD", "test", "-f", "/run/client-ready"]
+      interval: 1s
+      timeout: 2s
+      retries: 60
+
+  attacker:
+    <<: *lab
+    build: ./attacker
+    hostname: attacker
+    cap_add: [NET_ADMIN, NET_RAW]
+    networks:
+      knocknet:
+        ipv4_address: 203.0.113.66
+    volumes:
+      - captures:/captures:ro
+
+networks:
+  knocknet:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 203.0.113.0/24
+          gateway: 203.0.113.1
+
+volumes:
+  keys:
+  client-ssh:
+  captures:

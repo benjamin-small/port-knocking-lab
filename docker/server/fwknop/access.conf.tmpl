@@ -1,0 +1,15 @@
+# fwknopd access rules. The entrypoint fills in the two keys from the keys
+# volume (the client made them with `fwknop --key-gen`) and writes the result
+# to /etc/fwknop/access.conf.
+#
+# A valid SPA packet opens TCP 22 for 30 seconds for the address named inside
+# the packet. REQUIRE_SOURCE_ADDRESS only makes the packet name a real address
+# (no 0.0.0.0, no `fwknop -s`); it does not compare that address with the
+# packet's own source. A copied packet is stopped by fwknopd's digest cache.
+
+SOURCE                  ANY
+OPEN_PORTS              tcp/22
+REQUIRE_SOURCE_ADDRESS  Y
+FW_ACCESS_TIMEOUT       30
+KEY_BASE64              @KEY_BASE64@
+HMAC_KEY_BASE64         @HMAC_KEY_BASE64@
